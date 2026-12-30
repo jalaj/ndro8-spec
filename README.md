@@ -1,4 +1,4 @@
-## NDro8 Puzzle Encoding Specification - Version 1.0
+## NDro8 Puzzle Encoding Specification - Version 2.0
 
 This document defines the textual encoding for various logic puzzles using a JSON string format, intended to be read by supporting software for visual presentation and user interaction on mobile and desktop devices.
 
@@ -9,11 +9,15 @@ All NDro8 encoded puzzles adhere to a standard JSON string format with the follo
 ```json
 {
   "spec": "ndro8",
-  "ver": "1",
+  "ver": "2",
   "pzname": "Puzzle Name : Source and Date",
   "pztype": "puzzle_type",
   "pzlayout": "Encoded Puzzle Layout String",
   "pzdata": "Additional Puzzle Data (if required)",
+  "palette": "Hex color codes for backgrounds (optional)",
+  "shades": "Color indices for regions (optional)",
+  "level": "Difficulty level (optional)",
+  "intid": "Internal publisher ID (optional)",
   "credit": "Short Copyright String"
 }
 ```
@@ -25,7 +29,7 @@ All NDro8 encoded puzzles adhere to a standard JSON string format with the follo
     * Purpose: Identifies the specification used for encoding the puzzle.
 
 * **`ver`** (String, required):
-    * Value: `"1"`
+    * Value: `"2"`
     * Purpose: Indicates the version of the NDro8 specification used.
 
 * **`pzname`** (String, required):
@@ -34,12 +38,14 @@ All NDro8 encoded puzzles adhere to a standard JSON string format with the follo
 
 * **`pztype`** (String, required):
     * Purpose: Defines the type of puzzle being encoded. This attribute dictates how the `pzlayout` and `pzdata` attributes are interpreted.
-    * Supported values in Version 1.0:
+    * Supported values in Version 2.0:
         * `"sudoku"`
         * `"kakuro"`
         * `"hitori"`
         * `"loop"`
         * `"hidato"`
+        * `"jigsaw"`
+        * `"killer"`
 
 * **`pzlayout`** (String, required):
     * Purpose: This is the core encoding of the puzzle grid or structure. The format of this string is highly dependent on the `pztype` and will be defined in detail for each puzzle type.
@@ -48,6 +54,22 @@ All NDro8 encoded puzzles adhere to a standard JSON string format with the follo
 
 * **`pzdata`** (String, optional):
     * Purpose: This attribute carries additional data specific to certain puzzle types that cannot be fully captured by `pzlayout`. Its content and format will be defined per `pztype`. If not required for a specific puzzle type (like Loop & Hitori), it should be an empty string `""`.
+
+* **`palette`** (String, optional):
+    * Purpose: Semicolon separated color codes for colors present in cell backgrounds (can be used for Jigsaw, Killer, and Classic Sudoku). Up to 16 unique colors can be specified identifying them by hex 0-F.
+    * Example: `"ffffaa;ccffcc;ccccff;ffcccc"`
+
+* **`shades`** (String, optional):
+    * Purpose: Will have a palette code index (0-9, A-F) for each region appearing in the puzzle. The first character corresponds to region 1, the second to region 2, and so on.
+    * Example: `"012013132"`
+
+* **`level`** (String, optional):
+    * Purpose: If puzzle publisher specifies complexity levels of puzzle, it can be placed here.
+    * Example: `"Moderate"`
+
+* **`intid`** (String, optional):
+    * Purpose: Any internal ID the publisher uses to identify a puzzle.
+    * Example: `"DJ6822"`
 
 * **`credit`** (String, optional):
     * Purpose: A short copyright or attribution string for the puzzle's creator or source.
@@ -59,7 +81,7 @@ This section details the encoding rules for `pzlayout` and `pzdata` for each sup
 
 #### 2.1. Sudoku (`pztype`: "sudoku")
 
-Sudoku puzzles are typically 9x9 grids where each cell eaither contains a digit from 1-9 or is empty.
+Sudoku puzzles are typically 9x9 grids where each cell either contains a digit from 1-9 or is empty.
 
 * **`pzlayout`**:
     * Format: A string of 85 characters, first 4 representing width and height as described earlier. Next 81 characters represent the region in 9x9 grid. Why is it here? Well, Sudoku's got other varients like Jigsaw Sudoku & Killer Sudoku that will be specified in next version of this document and those would need the region declaration. As for Classic Sudoku there would be 9 regions, each a square of 3x3. When each region is numbered 1 to 9 the cells occupying the region will be as in example below.
@@ -85,8 +107,8 @@ Kakuro puzzles involve a grid with "clue" cells and "answer" cells. Clue cells c
 
 * **`pzdata`**: 
     * Format: A string of characters. The number of characters will depend on how many clues are present in the puzzle. If their number is 'n' the length of this string would be '2xn'. Clues greater than 9 will be written as-is and a single digit clue needs to be padded with 0 on left.
-    * The clues need to be read row by row from left to right. If a cell contains two clues one for vertical sums and other for horizontal sums, verticle one will come first because if you notice is more towards left and we said: read row by row from left to right. No need to consider empty cells
-    * You may ask if clues are all defined in a linear string without specifying which position they were in, how would the puzzle software know where to put each number? Well, believe me it would know.
+    * The clues need to be read row by row from left to right. If a cell contains two clues one for vertical sums and other for horizontal sums, vertical one will come first because it is positioned more towards the left. Empty cells are skipped.
+    * The parsing engine maps these sequential clues directly to the clue cells defined in the `pzlayout`.
     * Example from a 10x10 Kakuro puzzle from Times of India/Mirror:
         `"0411241609221117171103221214121213041609140619232510080408200610151619171110"`
 
@@ -134,11 +156,49 @@ While encoding the puzzle consider the puzzle as full square shaped. The puzzles
 
 
 * **`pzdata`**: 
-    * Format: A string of characters. The number of characters will depend on how many numbers are already present in the puzzle. If their number is 'n' the length of this string would be '2xn'. A given numbers if is greater than 9 will be written as-is and if single digit it needs to be padded with 0 on left.
-    * The clues need to be read row by row from left to right. If a cell contains two clues one for vertical sums and other for horizontal sums, verticle one will come first because if you notice is more towards left and we said: read row by row from left to right. No need to consider empty cells or dark cells.
-    * Since the pzlayout defines which cells contain the numbers already, the value in pzdata will be accordingle put on those locations.
+    * Format: A string of characters. The number of characters will depend on how many numbers are already present in the puzzle. If their number is 'n' the length of this string would be '2xn'. A given numbers if is greater than 9 will be written as-is and if single digit it needs to be padded with 0 on left. 100 if present, as in a 10x10 puzzle with no darkened cell, will be represented as 00, but will be displayed as 100. Thus puzzle can have maximum if 100 numbers and no more.
+    * The clues need to be read row by row from left to right. If a cell contains two clues one for vertical sums and other for horizontal sums, vertical one will come first. Empty or dark cells are skipped.
+    * Since the pzlayout defines which cells contain the numbers already, the value in pzdata will be accordingly put on those locations.
     * Example from a 9x9 Hitado puzzle from Economic:
         `"67690607080163681176741519204341274725483033363835565253"`
+
+#### 2.6. Jigsaw Sudoku (`pztype`: "jigsaw")
+
+Jigsaw Sudoku follows the same basic rules as Classic Sudoku (each row, column, and region must contain numbers 1-9 without repetition). However, the regions are not standard 3x3 squares; they are irregularly shaped connected blocks of 9 cells.
+
+* **`pzlayout`**:
+    * Format: A string of 85 characters, first 4 representing width and height (`"0909"`). The next 81 characters represent the region mapping in the 9x9 grid, read row by row, from left to right.
+    * The regions are numbered 1 to 9 starting from top-left to bottom-right. When reading the grid from top-left to bottom-right, the first new region encountered is 1, the next new one is 2, etc.
+    * Example for a 9x9 Jigsaw:
+        `"0909112222333111224333112224533116644553666645555766445588776499988777499888777999988"`
+
+* **`pzdata`**: 
+    * Format: A string of 81 characters representing the 9x9 grid's initial clues, read row by row, from left to right.
+    * Each character represents a cell:
+        * `'1'` to `'9'`: Represents a pre-filled digit in the cell.
+        * `' '` i.e. a space: Represents an empty cell.
+    * Example:
+        `"           587      4   756    8  935  348  291  2   5328   4      672           "`
+
+#### 2.7. Killer Sudoku (`pztype`: "killer")
+
+Killer Sudoku combines elements of Sudoku and Kakuro. The classic 9x9 grid with 3x3 blocks applies, but the grid is also divided into irregular "sum regions" (cages).
+
+* **`pzlayout`**:
+    * Format: A string of 85 characters, first 4 representing width and height (`"0909"`). The next 81 characters map each cell to a specific sum region.
+    * Regions are identified using a base-62 mapping in the following order: `1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`.
+    * Example:
+        `"090911233445561778905a66bb89ccadefffghhadeegggiijkllgmmmijknnopqqrrkstopuuvrsswwxxyvv"`
+
+* **`pzdata`**: 
+    * Format: A string of 162 characters representing 81 pairs of characters (2 characters per cell), read row by row, from left to right.
+    * Each 2-character pair corresponds to a cell:
+        * Zero-padded 2-digit numbers (e.g. `"14"`, `"09"`) represent the target sum for the region the cell belongs to.
+        * Spaces (`"  "`) represent cells that do not carry the sum clue label.
+    * The sum clue is typically placed in the top-leftmost cell of its region.
+    * If a sum region contains exactly 1 cell, the sum functions as a standard locked "given" clue for that cell (with the same 2-digit format in `pzdata`).
+    * Example:
+        `"14  0216  13  11  21  04  100309  15    12      11    161313    2408                11  131207    19          12  120910  10    1308    06  24      14  04  06    "`
 
 
 
